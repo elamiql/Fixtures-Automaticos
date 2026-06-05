@@ -1,0 +1,10 @@
+# Variables protegidas
+token.json
+credentials.json  
+
+# Build de pyinstaller
+/build
+/dist
+
+# Archivos varios
+*.spec
