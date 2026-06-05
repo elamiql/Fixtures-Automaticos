@@ -50,7 +50,7 @@ def main():
         if local in ["To be announced", "", None]: local = "Por definir"
         if visita in ["To be announced", "", None]: visita = "Por definir"
             
-        resumen = f"Mundial 2026: {local} vs {visita}"
+        resumen = f"TEST ______ Mundial 2026: {local} vs {visita}"
         
         start_time_str = partido.get('DateUtc')
         if not start_time_str:
