@@ -8,6 +8,7 @@ credentials.json
 
 # Archivos varios
 *.spec
+clean.py
 
 # Caché de Python
 __pycache__/
