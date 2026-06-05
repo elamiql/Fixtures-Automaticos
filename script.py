@@ -88,11 +88,11 @@ def main():
         }
 
         try:
-            service.events().insert(calendarId='primary', body=event).execute()
+            service.events().insert(calendarId='d468d87b5292567301761ea5ae84c247f70d0ae9970e509e19f3951a7b0888da@group.calendar.google.com', body=event).execute()
         except HttpError as e:
             if e.resp.status == 409:
                 try:
-                    service.events().update(calendarId='primary', eventId=evento_id, body=event).execute()
+                    service.events().update(calendarId='d468d87b5292567301761ea5ae84c247f70d0ae9970e509e19f3951a7b0888da@group.calendar.google.com', eventId=evento_id, body=event).execute()
                 except Exception as update_err:
                     tqdm.write(f"Error al actualizar {resumen}: {update_err}")
             else:
