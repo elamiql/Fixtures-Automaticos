@@ -132,12 +132,13 @@ export class DashboardPage implements OnInit {
   calendarIdOverride = '';
 
   ngOnInit(): void {
-    this.auth.loadMe().subscribe({
-      error: () => {
-        this.auth.logout();
-        this.router.navigateByUrl('/login');
-      },
-    });
+    if (!this.user()) {
+      this.auth.loadMe().subscribe({
+        error: () => {
+          this.router.navigateByUrl('/login');
+        },
+      });
+    }
 
     this.syncService.getFixtures().subscribe({
       next: (list) => this.fixtures.set(list),
@@ -176,7 +177,9 @@ export class DashboardPage implements OnInit {
   }
 
   logout(): void {
-    this.auth.logout();
-    this.router.navigateByUrl('/login');
+    this.auth.logout().subscribe({
+      next: () => this.router.navigateByUrl('/login'),
+      error: () => this.router.navigateByUrl('/login'),
+    });
   }
 }

@@ -34,6 +34,9 @@ services:
       DB_USERNAME: ${POSTGRES_USER:-calendarsync}
       DB_PASSWORD: ${POSTGRES_PASSWORD:-calendarsync}
       FRONTEND_URL: ${FRONTEND_URL:-http://localhost:4200}
+      CATALOGS_FILE: file:/app/config/catalogs.json
+    volumes:
+      - ./config/catalogs.json:/app/config/catalogs.json:ro
     ports:
       - "${BACKEND_PORT:-8080}:8080"
 

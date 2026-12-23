@@ -41,9 +41,12 @@ app:
   jwt:
     secret: ${JWT_SECRET:Y2FsZW5kYXItc3luYy1kZXYtand0LXNlY3JldC1rZXktMzItYnl0ZXMtbWlu}
     expiration-ms: ${JWT_EXPIRATION_MS:2592000000} # 30 días
+    cookie-name: ${JWT_COOKIE_NAME:calendar_sync_session}
+    cookie-secure: ${COOKIE_SECURE:false}
+    cookie-same-site: ${COOKIE_SAME_SITE:Lax}
   crypto:
     token-encryption-key: ${TOKEN_ENCRYPTION_KEY:MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=}
+  catalogs:
+    file: ${CATALOGS_FILE:file:../config/catalogs.json}
   sync:
     delay-ms: ${SYNC_DELAY_MS:100}
-    barcelona-calendar-id: ${SYNC_CALENDAR_BARCELONA_ID:primary}
-    mundial-calendar-id: ${SYNC_CALENDAR_MUNDIAL_ID:primary}

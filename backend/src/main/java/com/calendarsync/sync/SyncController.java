@@ -1,6 +1,6 @@
 package com.calendarsync.sync;
 
-import com.calendarsync.integration.sports.FixtureDefinition;
+import com.calendarsync.integration.sports.CatalogDefinition;
 import com.calendarsync.user.User;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
@@ -12,11 +12,11 @@ import java.util.Map;
 @RequestMapping("/api")
 public class SyncController {
 
-    private final FixtureCatalog fixtureCatalog;
+    private final CatalogLoader catalogLoader;
     private final SyncService syncService;
 
-    public SyncController(FixtureCatalog fixtureCatalog, SyncService syncService) {
-        this.fixtureCatalog = fixtureCatalog;
+    public SyncController(CatalogLoader catalogLoader, SyncService syncService) {
+        this.catalogLoader = catalogLoader;
         this.syncService = syncService;
     }
 
@@ -24,6 +24,8 @@ public class SyncController {
             String key,
             String name,
             String seasonLabel,
+            String category,
+            String provider,
             String defaultCalendarId
     ) {}
 
@@ -36,7 +38,7 @@ public class SyncController {
 
     @GetMapping("/fixtures")
     public List<FixtureSummary> listFixtures() {
-        return fixtureCatalog.findAll().stream()
+        return catalogLoader.findAll().stream()
                 .map(this::toSummary)
                 .toList();
     }
@@ -60,7 +62,14 @@ public class SyncController {
         return syncService.syncAll(user, calendarId);
     }
 
-    private FixtureSummary toSummary(FixtureDefinition f) {
-        return new FixtureSummary(f.key(), f.name(), f.seasonLabel(), f.defaultCalendarId());
+    private FixtureSummary toSummary(CatalogDefinition c) {
+        return new FixtureSummary(
+                c.key(),
+                c.name(),
+                c.season(),
+                c.category(),
+                c.provider(),
+                c.defaultCalendarId()
+        );
     }
 }

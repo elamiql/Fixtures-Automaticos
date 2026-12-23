@@ -1,6 +1,6 @@
 package com.calendarsync.integration.google;
 
-import com.calendarsync.integration.sports.FixtureDefinition;
+import com.calendarsync.integration.sports.CatalogDefinition;
 import com.calendarsync.integration.sports.SportsMatch;
 import org.springframework.stereotype.Component;
 
@@ -25,19 +25,19 @@ public class GoogleEventMapper {
             8, "Final"
     );
 
-    public String buildGoogleEventId(FixtureDefinition fixture, SportsMatch match) {
-        String rawId = (fixture.eventIdPrefix() + match.matchNumber()).toLowerCase();
+    public String buildGoogleEventId(CatalogDefinition catalog, SportsMatch match) {
+        String rawId = (catalog.eventIdPrefix() + match.matchNumber()).toLowerCase();
         // Google Calendar exige entre 5 y 1024 caracteres base32hex (a-v, 0-9).
         if (rawId.length() < 5) {
-            rawId = fixture.eventIdPrefix().toLowerCase() + String.format("%03d", match.matchNumber());
+            rawId = catalog.eventIdPrefix().toLowerCase() + String.format("%03d", match.matchNumber());
         }
         return rawId;
     }
 
-    public Map<String, Object> toGoogleEventBody(FixtureDefinition fixture, SportsMatch match) {
-        String eventId = buildGoogleEventId(fixture, match);
-        String summary = buildSummary(fixture, match);
-        String description = buildDescription(fixture, match);
+    public Map<String, Object> toGoogleEventBody(CatalogDefinition catalog, SportsMatch match) {
+        String eventId = buildGoogleEventId(catalog, match);
+        String summary = buildSummary(catalog, match);
+        String description = buildDescription(catalog, match);
         Instant endAt = match.startAtUtc().plus(MATCH_DURATION);
 
         return Map.of(
@@ -54,8 +54,8 @@ public class GoogleEventMapper {
         );
     }
 
-    private String buildSummary(FixtureDefinition fixture, SportsMatch match) {
-        String prefix = fixture.name() + " " + fixture.seasonLabel();
+    private String buildSummary(CatalogDefinition catalog, SportsMatch match) {
+        String prefix = catalog.name() + " " + catalog.season();
         if (match.homeScore() != null && match.awayScore() != null) {
             return String.format("%s: %s %d-%d %s",
                     prefix, match.homeTeam(), match.homeScore(), match.awayScore(), match.awayTeam());
@@ -63,8 +63,8 @@ public class GoogleEventMapper {
         return String.format("%s: %s vs %s", prefix, match.homeTeam(), match.awayTeam());
     }
 
-    private String buildDescription(FixtureDefinition fixture, SportsMatch match) {
-        if (fixture.worldCupPhases()) {
+    private String buildDescription(CatalogDefinition catalog, SportsMatch match) {
+        if (catalog.isWorldCupPhases()) {
             String phase = WORLD_CUP_PHASES.getOrDefault(match.roundNumber(), "Ronda " + match.roundNumber());
             String groupSuffix = (match.group() != null && !match.group().isBlank()) ? " - " + match.group() : "";
             return String.format("Partido N° %d - %s%s", match.matchNumber(), phase, groupSuffix);

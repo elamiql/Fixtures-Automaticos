@@ -1,0 +1,39 @@
+[
+  {
+    "key": "laliga-barca",
+    "name": "LaLiga",
+    "season": "2026",
+    "category": "FOOTBALL",
+    "provider": "fixturedownload",
+    "eventIdPrefix": "laliga",
+    "defaultCalendarId": "${SYNC_CALENDAR_BARCELONA_ID:primary}",
+    "params": {
+      "url": "https://fixturedownload.com/feed/json/la-liga-2026/fc-barcelona"
+    }
+  },
+  {
+    "key": "ucl-barca",
+    "name": "Champions League",
+    "season": "2026",
+    "category": "FOOTBALL",
+    "provider": "fixturedownload",
+    "eventIdPrefix": "ucl",
+    "defaultCalendarId": "${SYNC_CALENDAR_BARCELONA_ID:primary}",
+    "params": {
+      "url": "https://fixturedownload.com/feed/json/champions-league-2026/barcelona"
+    }
+  },
+  {
+    "key": "mundial-2026",
+    "name": "Mundial",
+    "season": "2026",
+    "category": "FOOTBALL",
+    "provider": "fixturedownload",
+    "eventIdPrefix": "mundial2026match",
+    "defaultCalendarId": "${SYNC_CALENDAR_MUNDIAL_ID:primary}",
+    "params": {
+      "url": "https://fixturedownload.com/feed/json/fifa-world-cup-2026",
+      "worldCupPhases": "true"
+    }
+  }
+]

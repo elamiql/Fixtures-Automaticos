@@ -12,24 +12,10 @@ export interface UserMe {
   googleConnected: boolean;
 }
 
-const TOKEN_STORAGE_KEY = 'calendar_sync_jwt';
-
 @Injectable({ providedIn: 'root' })
 export class AuthService {
   private readonly http = inject(HttpClient);
   readonly currentUser = signal<UserMe | null>(null);
-
-  getToken(): string | null {
-    return localStorage.getItem(TOKEN_STORAGE_KEY);
-  }
-
-  setToken(token: string): void {
-    localStorage.setItem(TOKEN_STORAGE_KEY, token);
-  }
-
-  isAuthenticated(): boolean {
-    return !!this.getToken();
-  }
 
   loginWithGoogle(): void {
     window.location.href = `${environment.apiUrl}/oauth2/authorization/google`;
@@ -41,8 +27,9 @@ export class AuthService {
       .pipe(tap((user) => this.currentUser.set(user)));
   }
 
-  logout(): void {
-    localStorage.removeItem(TOKEN_STORAGE_KEY);
-    this.currentUser.set(null);
+  logout(): Observable<void> {
+    return this.http
+      .post<void>(`${environment.apiUrl}/api/auth/logout`, {})
+      .pipe(tap(() => this.currentUser.set(null)));
   }
 }

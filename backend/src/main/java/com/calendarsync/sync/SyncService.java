@@ -3,9 +3,10 @@ package com.calendarsync.sync;
 import com.calendarsync.integration.google.GoogleCalendarAdapter;
 import com.calendarsync.integration.google.GoogleEventMapper;
 import com.calendarsync.integration.google.GoogleTokenService;
-import com.calendarsync.integration.sports.FixtureDefinition;
+import com.calendarsync.integration.sports.AbstractSportsProvider;
+import com.calendarsync.integration.sports.CatalogDefinition;
 import com.calendarsync.integration.sports.SportsMatch;
-import com.calendarsync.integration.sports.SportsProvider;
+import com.calendarsync.integration.sports.SportsProviderRegistry;
 import com.calendarsync.user.User;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -17,23 +18,23 @@ import java.util.Map;
 @Service
 public class SyncService {
 
-    private final FixtureCatalog fixtureCatalog;
-    private final SportsProvider sportsProvider;
+    private final CatalogLoader catalogLoader;
+    private final SportsProviderRegistry providerRegistry;
     private final GoogleTokenService googleTokenService;
     private final GoogleEventMapper googleEventMapper;
     private final GoogleCalendarAdapter googleCalendarAdapter;
     private final long delayMs;
 
     public SyncService(
-            FixtureCatalog fixtureCatalog,
-            SportsProvider sportsProvider,
+            CatalogLoader catalogLoader,
+            SportsProviderRegistry providerRegistry,
             GoogleTokenService googleTokenService,
             GoogleEventMapper googleEventMapper,
             GoogleCalendarAdapter googleCalendarAdapter,
             @Value("${app.sync.delay-ms:100}") long delayMs
     ) {
-        this.fixtureCatalog = fixtureCatalog;
-        this.sportsProvider = sportsProvider;
+        this.catalogLoader = catalogLoader;
+        this.providerRegistry = providerRegistry;
         this.googleTokenService = googleTokenService;
         this.googleEventMapper = googleEventMapper;
         this.googleCalendarAdapter = googleCalendarAdapter;
@@ -51,40 +52,44 @@ public class SyncService {
             List<String> errors
     ) {}
 
-    public SyncReport syncFixture(User user, String fixtureKey, String calendarIdOverride) {
-        FixtureDefinition fixture = fixtureCatalog.findByKey(fixtureKey)
-                .orElseThrow(() -> new IllegalArgumentException("Fixture no encontrado: " + fixtureKey));
+    public SyncReport syncFixture(User user, String catalogKey, String calendarIdOverride) {
+        CatalogDefinition catalog = catalogLoader.findByKey(catalogKey)
+                .orElseThrow(() -> new IllegalArgumentException("Catálogo no encontrado: " + catalogKey));
 
         String accessToken = googleTokenService.getFreshAccessToken(user);
-        String targetCalendarId = (calendarIdOverride != null && !calendarIdOverride.isBlank())
-                ? calendarIdOverride.trim()
-                : fixture.defaultCalendarId();
+        String targetCalendarId = resolveCalendarId(catalog, calendarIdOverride);
 
-        return runSync(accessToken, fixture, targetCalendarId);
+        return runSync(accessToken, catalog, targetCalendarId);
     }
 
     public List<SyncReport> syncAll(User user, String calendarIdOverride) {
         String accessToken = googleTokenService.getFreshAccessToken(user);
         List<SyncReport> reports = new ArrayList<>();
-        for (FixtureDefinition fixture : fixtureCatalog.findAll()) {
-            String targetCalendarId = (calendarIdOverride != null && !calendarIdOverride.isBlank())
-                    ? calendarIdOverride.trim()
-                    : fixture.defaultCalendarId();
-            reports.add(runSync(accessToken, fixture, targetCalendarId));
+        for (CatalogDefinition catalog : catalogLoader.findAll()) {
+            String targetCalendarId = resolveCalendarId(catalog, calendarIdOverride);
+            reports.add(runSync(accessToken, catalog, targetCalendarId));
         }
         return reports;
     }
 
-    private SyncReport runSync(String accessToken, FixtureDefinition fixture, String calendarId) {
-        List<SportsMatch> matches = sportsProvider.fetchMatches(fixture);
+    private String resolveCalendarId(CatalogDefinition catalog, String calendarIdOverride) {
+        if (calendarIdOverride != null && !calendarIdOverride.isBlank()) {
+            return calendarIdOverride.trim();
+        }
+        return catalog.defaultCalendarId();
+    }
+
+    private SyncReport runSync(String accessToken, CatalogDefinition catalog, String calendarId) {
+        AbstractSportsProvider provider = providerRegistry.getProvider(catalog.provider());
+        List<SportsMatch> matches = provider.fetchMatches(catalog);
         int created = 0;
         int updated = 0;
         int failed = 0;
         List<String> errors = new ArrayList<>();
 
         for (SportsMatch match : matches) {
-            String eventId = googleEventMapper.buildGoogleEventId(fixture, match);
-            Map<String, Object> body = googleEventMapper.toGoogleEventBody(fixture, match);
+            String eventId = googleEventMapper.buildGoogleEventId(catalog, match);
+            Map<String, Object> body = googleEventMapper.toGoogleEventBody(catalog, match);
 
             try {
                 GoogleCalendarAdapter.UpsertResult result =
@@ -111,8 +116,8 @@ public class SyncService {
         }
 
         return new SyncReport(
-                fixture.key(),
-                fixture.name(),
+                catalog.key(),
+                catalog.name(),
                 calendarId,
                 matches.size(),
                 created,

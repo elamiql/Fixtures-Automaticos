@@ -6,6 +6,8 @@ import com.calendarsync.user.UserRepository;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.ResponseCookie;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.oauth2.client.OAuth2AuthorizedClient;
 import org.springframework.security.oauth2.client.OAuth2AuthorizedClientService;
@@ -16,6 +18,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.util.UriComponentsBuilder;
 
 import java.io.IOException;
+import java.time.Duration;
 
 @Component
 public class OAuth2SuccessHandler implements AuthenticationSuccessHandler {
@@ -25,19 +28,31 @@ public class OAuth2SuccessHandler implements AuthenticationSuccessHandler {
     private final JwtService jwtService;
     private final OAuth2AuthorizedClientService authorizedClientService;
     private final String frontendUrl;
+    private final String cookieName;
+    private final boolean cookieSecure;
+    private final String cookieSameSite;
+    private final long jwtExpirationMs;
 
     public OAuth2SuccessHandler(
             UserRepository userRepository,
             TokenCryptoService tokenCryptoService,
             JwtService jwtService,
             OAuth2AuthorizedClientService authorizedClientService,
-            @Value("${app.frontend-url}") String frontendUrl
+            @Value("${app.frontend-url}") String frontendUrl,
+            @Value("${app.jwt.cookie-name:calendar_sync_session}") String cookieName,
+            @Value("${app.jwt.cookie-secure:false}") boolean cookieSecure,
+            @Value("${app.jwt.cookie-same-site:Lax}") String cookieSameSite,
+            @Value("${app.jwt.expiration-ms}") long jwtExpirationMs
     ) {
         this.userRepository = userRepository;
         this.tokenCryptoService = tokenCryptoService;
         this.jwtService = jwtService;
         this.authorizedClientService = authorizedClientService;
         this.frontendUrl = frontendUrl;
+        this.cookieName = cookieName;
+        this.cookieSecure = cookieSecure;
+        this.cookieSameSite = cookieSameSite;
+        this.jwtExpirationMs = jwtExpirationMs;
     }
 
     @Override
@@ -73,9 +88,17 @@ public class OAuth2SuccessHandler implements AuthenticationSuccessHandler {
         user = userRepository.save(user);
         String jwt = jwtService.generateToken(user);
 
+        ResponseCookie cookie = ResponseCookie.from(cookieName, jwt)
+                .httpOnly(true)
+                .secure(cookieSecure)
+                .sameSite(cookieSameSite)
+                .path("/")
+                .maxAge(Duration.ofMillis(jwtExpirationMs))
+                .build();
+        response.addHeader(HttpHeaders.SET_COOKIE, cookie.toString());
+
         String redirectUrl = UriComponentsBuilder.fromUriString(frontendUrl)
-                .path("/auth/callback")
-                .queryParam("token", jwt)
+                .path("/dashboard")
                 .build()
                 .toUriString();
 

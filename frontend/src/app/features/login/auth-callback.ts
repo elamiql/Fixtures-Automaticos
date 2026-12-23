@@ -1,6 +1,5 @@
 import { Component, OnInit, inject } from '@angular/core';
-import { ActivatedRoute, Router } from '@angular/router';
-import { AuthService } from '../../core/auth/auth.service';
+import { Router } from '@angular/router';
 
 @Component({
   selector: 'app-auth-callback',
@@ -15,17 +14,9 @@ import { AuthService } from '../../core/auth/auth.service';
   `,
 })
 export class AuthCallbackPage implements OnInit {
-  private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
-  private readonly auth = inject(AuthService);
 
   ngOnInit(): void {
-    const token = this.route.snapshot.queryParamMap.get('token');
-    if (token) {
-      this.auth.setToken(token);
-      this.router.navigateByUrl('/dashboard');
-    } else {
-      this.router.navigateByUrl('/login');
-    }
+    this.router.navigateByUrl('/dashboard');
   }
 }
