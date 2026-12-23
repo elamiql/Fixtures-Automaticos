@@ -1,14 +1,30 @@
-# Variables protegidas
+# Secretos y variables de entorno
+.env
+.env.local
 token.json
-credentials.json  
+credentials.json
 
-# Build de pyinstaller
+# Java / Maven
+backend/target/
+*.jar
+*.war
+.mvn/timing.properties
+.mvn/wrapper/maven-wrapper.jar
+
+# Angular / Node
+frontend/node_modules/
+frontend/dist/
+frontend/.angular/
+
+# IDEs
+.idea/
+*.iml
+.vscode/
+
+# Legacy Python / PyInstaller
 /build
 /dist
-
-# Archivos varios
 *.spec
-/cleans
-
-# Caché de Python
+legacy/cleans/
 __pycache__/
+*.pyc
