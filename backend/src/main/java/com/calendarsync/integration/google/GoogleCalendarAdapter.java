@@ -9,6 +9,7 @@ import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
 
 import java.time.Duration;
+import java.util.List;
 import java.util.Map;
 
 @Component
@@ -31,6 +32,23 @@ public class GoogleCalendarAdapter {
     public enum UpsertResult {
         CREATED,
         UPDATED
+    }
+
+    public record GoogleCalendarSummary(String id, String summary, String description) {}
+
+    public List<GoogleCalendarSummary> listAppCalendars(String accessToken) {
+        CalendarListResponse response = restClient.get()
+                .uri("/users/me/calendarList")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken)
+                .retrieve()
+                .body(CalendarListResponse.class);
+        if (response == null || response.items() == null) {
+            return List.of();
+        }
+        return response.items().stream()
+                .filter(item -> item.id() != null && !item.id().isBlank())
+                .map(item -> new GoogleCalendarSummary(item.id(), item.summary(), item.description()))
+                .toList();
     }
 
     public String createSecondaryCalendar(String accessToken, String summary, String description) {
@@ -89,4 +107,10 @@ public class GoogleCalendarAdapter {
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     private record CreatedCalendarResponse(String id) {}
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    private record CalendarListResponse(List<CalendarListItem> items) {}
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    private record CalendarListItem(String id, String summary, String description) {}
 }

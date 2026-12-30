@@ -100,6 +100,7 @@ class SyncServiceTest {
                 .thenReturn(Optional.of(calendarEntity));
         when(subscriptionRepository.findByUserIdAndCalendarId(user.getId(), calendarEntity.getId()))
                 .thenReturn(Optional.empty());
+        when(googleCalendarAdapter.listAppCalendars("access-token-1")).thenReturn(List.of());
         when(googleCalendarAdapter.createSecondaryCalendar(eq("access-token-1"), eq("LaLiga 2026"), any()))
                 .thenReturn("user-secondary-cal-99@group.calendar.google.com");
         when(providerRegistry.getProvider("fixturedownload")).thenReturn(fakeProvider);
@@ -138,5 +139,41 @@ class SyncServiceTest {
         assertThat(result.deletedGoogleCalendarId()).isEqualTo("user-secondary-cal-99@group.calendar.google.com");
         verify(googleCalendarAdapter).deleteCalendar("access-token-1", "user-secondary-cal-99@group.calendar.google.com");
         verify(subscriptionRepository).delete(sub);
+    }
+
+    @Test
+    void reusesExistingAppCalendarInsteadOfDuplicating() {
+        AbstractSportsProvider fakeProvider = new AbstractSportsProvider() {
+            @Override
+            public String providerKey() {
+                return "fixturedownload";
+            }
+
+            @Override
+            protected List<SportsMatch> fetchRawMatches(CatalogDefinition c) {
+                return List.of();
+            }
+        };
+
+        when(catalogLoader.findByKey("laliga-barca")).thenReturn(Optional.of(catalog));
+        when(googleTokenService.getFreshAccessToken(user)).thenReturn("access-token-1");
+        when(calendarRepository.findFirstByTypeAndExternalId("OFFICIAL", "laliga-barca"))
+                .thenReturn(Optional.of(calendarEntity));
+        when(subscriptionRepository.findByUserIdAndCalendarId(user.getId(), calendarEntity.getId()))
+                .thenReturn(Optional.empty());
+        when(googleCalendarAdapter.listAppCalendars("access-token-1")).thenReturn(List.of(
+                new GoogleCalendarAdapter.GoogleCalendarSummary(
+                        "existing-app-cal@group.calendar.google.com",
+                        "LaLiga 2026",
+                        "Calendario sincronizado automáticamente por Calendar Sync (laliga-barca)"
+                )
+        ));
+        when(providerRegistry.getProvider("fixturedownload")).thenReturn(fakeProvider);
+
+        SyncService.SyncReport report = syncService.syncFixture(user, "laliga-barca");
+
+        assertThat(report.calendarId()).isEqualTo("existing-app-cal@group.calendar.google.com");
+        verify(googleCalendarAdapter, never()).createSecondaryCalendar(any(), any(), any());
+        verify(subscriptionRepository).save(any(CalendarSubscription.class));
     }
 }

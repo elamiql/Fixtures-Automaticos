@@ -2,10 +2,21 @@ import { Component, OnInit, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
 import { FixtureSummary, SyncReport, SyncService } from '../../core/api/sync.service';
+import { ConfirmModal } from '../../shared/confirm-modal/confirm-modal';
+
+interface PendingAction {
+  type: 'sync' | 'sync-all' | 'delete';
+  fixture?: FixtureSummary;
+  title: string;
+  message: string;
+  confirmLabel: string;
+  variant: 'primary' | 'danger';
+}
 
 @Component({
   selector: 'app-dashboard',
   standalone: true,
+  imports: [ConfirmModal],
   template: `
     <div class="container">
       <header class="topbar">
@@ -49,7 +60,7 @@ import { FixtureSummary, SyncReport, SyncService } from '../../core/api/sync.ser
             class="btn btn-primary"
             type="button"
             [disabled]="busyKey() !== null"
-            (click)="syncAll()"
+            (click)="askSyncAll()"
           >
             {{ busyKey() === 'all' ? 'Sincronizando todos…' : 'Sincronizar todos' }}
           </button>
@@ -74,7 +85,7 @@ import { FixtureSummary, SyncReport, SyncService } from '../../core/api/sync.ser
                   class="btn btn-secondary"
                   type="button"
                   [disabled]="busyKey() !== null"
-                  (click)="syncOne(fixture.key)"
+                  (click)="askSyncOne(fixture)"
                 >
                   @if (busyKey() === 'sync:' + fixture.key) {
                     Sincronizando…
@@ -89,7 +100,7 @@ import { FixtureSummary, SyncReport, SyncService } from '../../core/api/sync.ser
                     class="btn btn-danger"
                     type="button"
                     [disabled]="busyKey() !== null"
-                    (click)="deleteOne(fixture)"
+                    (click)="askDeleteOne(fixture)"
                   >
                     {{ busyKey() === 'delete:' + fixture.key ? 'Borrando…' : 'Borrar calendario' }}
                   </button>
@@ -127,6 +138,16 @@ import { FixtureSummary, SyncReport, SyncService } from '../../core/api/sync.ser
         </section>
       }
     </div>
+
+    <app-confirm-modal
+      [open]="pendingAction() !== null"
+      [title]="pendingAction()?.title ?? ''"
+      [message]="pendingAction()?.message ?? ''"
+      [confirmLabel]="pendingAction()?.confirmLabel ?? 'Confirmar'"
+      [variant]="pendingAction()?.variant ?? 'primary'"
+      (confirmed)="confirmPendingAction()"
+      (cancelled)="cancelPendingAction()"
+    />
   `,
 })
 export class DashboardPage implements OnInit {
@@ -140,6 +161,7 @@ export class DashboardPage implements OnInit {
   readonly busyKey = signal<string | null>(null);
   readonly errorMessage = signal<string | null>(null);
   readonly infoMessage = signal<string | null>(null);
+  readonly pendingAction = signal<PendingAction | null>(null);
 
   ngOnInit(): void {
     if (!this.user()) {
@@ -159,7 +181,62 @@ export class DashboardPage implements OnInit {
     });
   }
 
-  syncOne(fixtureKey: string): void {
+  askSyncOne(fixture: FixtureSummary): void {
+    if (fixture.synced) {
+      this.executeSyncOne(fixture.key);
+      return;
+    }
+    this.pendingAction.set({
+      type: 'sync',
+      fixture,
+      title: `Agregar ${fixture.name} ${fixture.seasonLabel}`,
+      message: `Se creará un calendario secundario nuevo en tu Google Calendar con todos los partidos de ${fixture.name} ${fixture.seasonLabel}.`,
+      confirmLabel: 'Agregar y sincronizar',
+      variant: 'primary',
+    });
+  }
+
+  askSyncAll(): void {
+    this.pendingAction.set({
+      type: 'sync-all',
+      title: 'Sincronizar todos los catálogos',
+      message: 'Se crearán o actualizarán en tu Google Calendar todos los catálogos disponibles.',
+      confirmLabel: 'Sincronizar todos',
+      variant: 'primary',
+    });
+  }
+
+  askDeleteOne(fixture: FixtureSummary): void {
+    this.pendingAction.set({
+      type: 'delete',
+      fixture,
+      title: `Borrar ${fixture.name} ${fixture.seasonLabel}`,
+      message: `Se eliminará el calendario secundario "${fixture.name} ${fixture.seasonLabel}" de tu Google Calendar y se quitará tu suscripción.`,
+      confirmLabel: 'Sí, borrar calendario',
+      variant: 'danger',
+    });
+  }
+
+  confirmPendingAction(): void {
+    const action = this.pendingAction();
+    this.pendingAction.set(null);
+    if (!action) {
+      return;
+    }
+    if (action.type === 'sync' && action.fixture) {
+      this.executeSyncOne(action.fixture.key);
+    } else if (action.type === 'sync-all') {
+      this.executeSyncAll();
+    } else if (action.type === 'delete' && action.fixture) {
+      this.executeDeleteOne(action.fixture);
+    }
+  }
+
+  cancelPendingAction(): void {
+    this.pendingAction.set(null);
+  }
+
+  private executeSyncOne(fixtureKey: string): void {
     this.errorMessage.set(null);
     this.infoMessage.set(null);
     this.busyKey.set('sync:' + fixtureKey);
@@ -176,7 +253,7 @@ export class DashboardPage implements OnInit {
     });
   }
 
-  syncAll(): void {
+  private executeSyncAll(): void {
     this.errorMessage.set(null);
     this.infoMessage.set(null);
     this.busyKey.set('all');
@@ -193,14 +270,7 @@ export class DashboardPage implements OnInit {
     });
   }
 
-  deleteOne(fixture: FixtureSummary): void {
-    const confirmed = window.confirm(
-      `¿Deseas eliminar el calendario "${fixture.name} ${fixture.seasonLabel}" de tu Google Calendar?`,
-    );
-    if (!confirmed) {
-      return;
-    }
-
+  private executeDeleteOne(fixture: FixtureSummary): void {
     this.errorMessage.set(null);
     this.infoMessage.set(null);
     this.busyKey.set('delete:' + fixture.key);

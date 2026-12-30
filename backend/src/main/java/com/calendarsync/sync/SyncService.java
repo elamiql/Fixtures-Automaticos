@@ -182,19 +182,38 @@ public class SyncService {
                 });
 
         if (subscription.getGoogleCalendarId() == null || subscription.getGoogleCalendarId().isBlank()) {
-            String title = buildCalendarTitle(catalog);
-            String description = "Calendario sincronizado automáticamente por Calendar Sync (" + catalog.key() + ")";
-            String createdGoogleCalendarId = googleCalendarAdapter.createSecondaryCalendar(
-                    accessToken,
-                    title,
-                    description
-            );
-            subscription.setGoogleCalendarId(createdGoogleCalendarId);
+            String tag = "(" + catalog.key() + ")";
+            String existingGoogleCalendarId = findExistingAppCalendarId(accessToken, tag);
+            String googleCalendarId;
+            if (existingGoogleCalendarId != null) {
+                googleCalendarId = existingGoogleCalendarId;
+            } else {
+                String title = buildCalendarTitle(catalog);
+                String description = "Calendario sincronizado automáticamente por Calendar Sync " + tag;
+                googleCalendarId = googleCalendarAdapter.createSecondaryCalendar(
+                        accessToken,
+                        title,
+                        description
+                );
+            }
+            subscription.setGoogleCalendarId(googleCalendarId);
             subscription.setSyncToGoogle(true);
             subscriptionRepository.save(subscription);
         }
 
         return subscription.getGoogleCalendarId();
+    }
+
+    private String findExistingAppCalendarId(String accessToken, String tag) {
+        try {
+            return googleCalendarAdapter.listAppCalendars(accessToken).stream()
+                    .filter(cal -> cal.description() != null && cal.description().contains(tag))
+                    .map(GoogleCalendarAdapter.GoogleCalendarSummary::id)
+                    .findFirst()
+                    .orElse(null);
+        } catch (Exception ignored) {
+            return null;
+        }
     }
 
     private CalendarEntity ensureOfficialCalendarEntity(CatalogDefinition catalog) {
