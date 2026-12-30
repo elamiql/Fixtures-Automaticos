@@ -52,3 +52,21 @@ Registro de errores reales encontrados durante el desarrollo y configuración, s
 - **Síntoma:** En la versión legacy de Python, los partidos 1 al 9 de Champions League generaban IDs como `ucl1` (4 caracteres), rechazados por Google Calendar API.
 - **Causa raíz:** Google Calendar exige que `event.id` tenga entre **5 y 1024 caracteres** en alfabeto base32hex (`a-v`, `0-9`).
 - **Solución:** En `GoogleEventMapper.buildGoogleEventId()`, si el ID resultante tiene menos de 5 caracteres, se rellena el número con ceros a 3 dígitos (ej. `ucl001`). Cubierto por test unitario en `GoogleEventMapperTest`.
+
+---
+
+## 6. Al cerrar sesión y volver a entrar aparece una versión vieja del dashboard
+
+- **Síntoma:** Después de reconstruir `frontend` en Docker, al volver del redirect OAuth2 (`:8080` → `:4200/dashboard`), el navegador seguía mostrando el HTML y el bundle viejo (`<title>Frontend</title>`), sin siquiera hacer petición nueva a Nginx.
+- **Causa raíz:** Nginx no enviaba cabeceras `no-cache` para `index.html` ni para las rutas SPA, así que Brave/Chrome servían `/dashboard` desde la caché de disco. `Ctrl + Shift + R` solo limpia la URL abierta en ese momento (si se hacía en `/login`, `/dashboard` seguía cacheado).
+- **Solución:**
+  1. En `frontend/nginx.conf`, se agregó `Cache-Control: no-cache, no-store, must-revalidate` en `/index.html` y en `location /`, dejando `immutable` únicamente para los assets con hash (`.js`, `.css`).
+  2. Para limpiar una caché previa ya guardada en el navegador: abrir DevTools (`F12`) sobre `/dashboard`, clic derecho en el botón recargar y elegir **Vaciar caché y volver a cargar de forma forzada**.
+
+---
+
+## 7. La app no muestra calendarios creados manualmente antes en Google Calendar
+
+- **Síntoma:** Al iniciar sesión por primera vez en la app nueva, calendarios creados antes a mano (o con el script Python anterior) no aparecen marcados como sincronizados.
+- **Causa raíz:** El permiso `https://www.googleapis.com/auth/calendar.app.created` restringe el acceso únicamente a calendarios secundarios creados por esta misma aplicación; Google oculta el calendario `primary` y cualquier calendario creado por fuera.
+- **Solución:** Es el comportamiento esperado por privacidad. Al pulsar **Agregar a Google Calendar**, la app crea su propio calendario secundario (y si se resetea la BD local, lo reconoce por su etiqueta en `calendarList` para no duplicarlo). Los calendarios viejos del script Python se eliminan manualmente una vez en Google Calendar si no se quieren duplicados.

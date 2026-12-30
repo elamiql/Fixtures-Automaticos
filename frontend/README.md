@@ -1,21 +1,16 @@
-# Frontend — Calendar Sync (Angular v21)
+# Frontend — Calendar Sync
 
-Aplicación web en **Angular v21** (standalone components) para iniciar sesión con Google, visualizar los fixtures disponibles y disparar la sincronización con Google Calendar.
+Aplicación en Angular v21 (componentes standalone) servida con Nginx dentro de Docker.
 
-## Requisitos
+## Levantar en desarrollo
 
-- Node.js 22 LTS (`npm` incluido)
-- Angular CLI (`npm install -g @angular/cli`)
-
-## Ejecución
-
-### Con Docker (recomendado — desde la raíz)
+Con Docker (recomendado, desde la raíz del repo):
 
 ```powershell
 docker compose up --build
 ```
 
-### En local (opcional, con hot-reload)
+En local con hot-reload (requiere Node 22+):
 
 ```powershell
 cd frontend
@@ -23,24 +18,17 @@ npm install
 npm start
 ```
 
-La aplicación queda disponible en `http://localhost:4200`.
+Queda escuchando en `http://localhost:4200`.
 
-## Estructura
+## Qué hay en `src/app/`
 
-```text
-src/app/
-├── core/
-│   ├── auth/            # AuthService, authGuard, authInterceptor
-│   └── api/             # SyncService y modelos TypeScript
-├── features/
-│   ├── login/           # Pantalla de inicio de sesión con Google + callback OAuth2
-│   └── dashboard/       # Selector de fixtures, botón de sincronización y resultado en vivo
-└── shared/              # Componentes reutilizables
-```
+- `core/auth/`: manejo de sesión por cookie `HttpOnly` (`withCredentials: true`), `authGuard` y `authInterceptor`.
+- `core/api/`: `SyncService` para listar catálogos, lanzar sincronización con progreso SSE (`EventSource`) y borrar calendarios.
+- `core/theme/`: `ThemeService` que toma el modo claro/oscuro del sistema operativo y permite cambiarlo desde el botón del header.
+- `features/login/`: pantalla de inicio de sesión con Google y manejo de errores de callback.
+- `features/dashboard/`: catálogo en grid con filtros (`Todos` / `Conectados`), color por calendario, progreso circular por SSE y toasts.
+- `shared/`: `ConfirmModal` (confirmaciones dentro de la página) y `SyncProgressRing` (progreso circular en `%` que termina en tick).
 
-## Flujo de prueba rápido
+## Nota sobre Nginx y caché
 
-1. Asegúrate de tener corriendo PostgreSQL y el [backend](../backend/README.md) en `http://localhost:8080`.
-2. Abre `http://localhost:4200` y haz clic en **Continuar con Google**.
-3. En el dashboard, verifica que aparezca tu correo de Google.
-4. Elige el fixture (o **Sincronizar todos**) y presiona el botón de sincronización para actualizar los partidos en tu Google Calendar.
+`frontend/nginx.conf` envía `Cache-Control: no-cache, no-store, must-revalidate` para `index.html` y las rutas SPA, y caché larga solo para los archivos con hash (`.js`, `.css`). Así los redirects de OAuth2 siempre cargan la última build.
