@@ -129,6 +129,8 @@ public class CatalogLoader {
         return new CatalogDefinition(
                 c.key(),
                 c.name(),
+                c.team(),
+                c.displayName(),
                 c.season(),
                 c.category(),
                 c.provider(),

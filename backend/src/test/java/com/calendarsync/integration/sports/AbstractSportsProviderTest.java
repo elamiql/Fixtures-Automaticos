@@ -31,7 +31,7 @@ class AbstractSportsProviderTest {
     @Test
     void normalizesTeamsLocationAndFiltersMatchesWithoutDate() {
         CatalogDefinition catalog = new CatalogDefinition(
-                "test", "Test League", "2026", "FOOTBALL", "fake", "tst", "primary", Map.of(), Map.of()
+                "test", "Test League", null, null, "2026", "FOOTBALL", "fake", "tst", "primary", Map.of(), Map.of()
         );
         Instant start = Instant.parse("2026-08-21T19:00:00Z");
 

@@ -8,6 +8,8 @@ import java.util.Map;
 public record CatalogDefinition(
         String key,
         String name,
+        String team,
+        String displayName,
         String season,
         String category,
         String provider,
@@ -22,6 +24,21 @@ public record CatalogDefinition(
     public CatalogDefinition {
         params = params != null ? Map.copyOf(params) : Map.of();
         phaseLabels = phaseLabels != null ? Map.copyOf(phaseLabels) : Map.of();
+    }
+
+    public String resolvedTitle() {
+        if (displayName != null && !displayName.isBlank()) {
+            return displayName.trim();
+        }
+        StringBuilder sb = new StringBuilder();
+        if (team != null && !team.isBlank()) {
+            sb.append(team.trim()).append(" — ");
+        }
+        sb.append(name != null ? name.trim() : key);
+        if (season != null && !season.isBlank()) {
+            sb.append(" ").append(season.trim());
+        }
+        return sb.toString();
     }
 
     public String param(String name) {

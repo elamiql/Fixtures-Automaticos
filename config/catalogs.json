@@ -2,7 +2,9 @@
   {
     "key": "laliga-barca",
     "name": "LaLiga",
-    "season": "2026",
+    "team": "FC Barcelona",
+    "displayName": "FC Barcelona — LaLiga 26/27",
+    "season": "26/27",
     "category": "FOOTBALL",
     "provider": "fixturedownload",
     "eventIdPrefix": "laliga",
@@ -16,7 +18,9 @@
   {
     "key": "ucl-barca",
     "name": "Champions League",
-    "season": "2026",
+    "team": "FC Barcelona",
+    "displayName": "FC Barcelona — Champions League 26/27",
+    "season": "26/27",
     "category": "FOOTBALL",
     "provider": "fixturedownload",
     "eventIdPrefix": "ucl",
@@ -29,7 +33,8 @@
   },
   {
     "key": "mundial-2026",
-    "name": "Mundial",
+    "name": "FIFA World Cup",
+    "displayName": "FIFA World Cup 2026 (USA / México / Canadá)",
     "season": "2026",
     "category": "FOOTBALL",
     "provider": "fixturedownload",

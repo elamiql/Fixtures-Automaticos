@@ -8,5 +8,7 @@ import java.util.UUID;
 
 public interface CalendarSubscriptionRepository extends JpaRepository<CalendarSubscription, UUID> {
     List<CalendarSubscription> findAllByUserId(UUID userId);
+    List<CalendarSubscription> findAllByCalendarIdAndSyncToGoogleTrue(UUID calendarId);
+    List<CalendarSubscription> findAllBySyncToGoogleTrue();
     Optional<CalendarSubscription> findByUserIdAndCalendarId(UUID userId, UUID calendarId);
 }

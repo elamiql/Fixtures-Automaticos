@@ -15,7 +15,7 @@ class SportsEventFactoryTest {
     @Test
     void buildsWorldCupEventUsingConfiguredPhaseLabelsAndDuration() {
         CatalogDefinition mundial = new CatalogDefinition(
-                "mundial-2026", "Mundial", "2026", "FOOTBALL",
+                "mundial-2026", "Mundial", null, "FIFA World Cup 2026", "2026", "FOOTBALL",
                 "fixturedownload", "mundial2026match", "primary",
                 Map.of("durationMinutes", "180", "reminderMinutes", "45"),
                 Map.of("8", "Final")
@@ -38,7 +38,7 @@ class SportsEventFactoryTest {
     @Test
     void usesDefaultDurationAndCustomRoundLabelWhenNoPhaseLabels() {
         CatalogDefinition league = new CatalogDefinition(
-                "f1-2026", "Fórmula 1", "2026", "MOTORSPORT",
+                "f1-2026", "Fórmula 1", null, null, "2026", "MOTORSPORT",
                 "custom", "f1race", "primary",
                 Map.of("roundLabel", "Gran Premio N°"),
                 Map.of()

@@ -1,6 +1,8 @@
 package com.calendarsync.integration.google;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
@@ -15,6 +17,7 @@ import java.util.Map;
 @Component
 public class GoogleCalendarAdapter {
 
+    private static final Logger log = LoggerFactory.getLogger(GoogleCalendarAdapter.class);
     private static final String CALENDAR_BASE_URL = "https://www.googleapis.com/calendar/v3";
 
     private final RestClient restClient;
@@ -51,7 +54,7 @@ public class GoogleCalendarAdapter {
                 .toList();
     }
 
-    public String createSecondaryCalendar(String accessToken, String summary, String description) {
+    public String createSecondaryCalendar(String accessToken, String summary, String description, String backgroundColorHex) {
         Map<String, Object> body = Map.of(
                 "summary", summary,
                 "description", description != null ? description : "",
@@ -68,7 +71,32 @@ public class GoogleCalendarAdapter {
         if (created == null || created.id() == null || created.id().isBlank()) {
             throw new IllegalStateException("Google Calendar no devolvió un ID al crear el calendario.");
         }
+
+        if (backgroundColorHex != null && !backgroundColorHex.isBlank()) {
+            applyCalendarColor(accessToken, created.id(), backgroundColorHex);
+        }
         return created.id();
+    }
+
+    public void applyCalendarColor(String accessToken, String calendarId, String backgroundColorHex) {
+        try {
+            Map<String, Object> colorBody = Map.of(
+                    "backgroundColor", backgroundColorHex,
+                    "foregroundColor", "#ffffff"
+            );
+            restClient.put()
+                    .uri(uriBuilder -> uriBuilder
+                            .path("/users/me/calendarList/{calendarId}")
+                            .queryParam("colorRgbFormat", true)
+                            .build(calendarId))
+                    .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(colorBody)
+                    .retrieve()
+                    .toBodilessEntity();
+        } catch (Exception e) {
+            log.warn("No se pudo aplicar el color {} al calendario {}: {}", backgroundColorHex, calendarId, e.getMessage());
+        }
     }
 
     public void deleteCalendar(String accessToken, String calendarId) {
@@ -102,6 +130,18 @@ public class GoogleCalendarAdapter {
                     .retrieve()
                     .toBodilessEntity();
             return UpsertResult.UPDATED;
+        }
+    }
+
+    public void deleteEvent(String accessToken, String calendarId, String eventId) {
+        try {
+            restClient.delete()
+                    .uri("/calendars/{calendarId}/events/{eventId}", calendarId, eventId)
+                    .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken)
+                    .retrieve()
+                    .toBodilessEntity();
+        } catch (HttpClientErrorException.NotFound | HttpClientErrorException.Gone ignored) {
+            // Evento ya eliminado previamente en Google Calendar.
         }
     }
 
