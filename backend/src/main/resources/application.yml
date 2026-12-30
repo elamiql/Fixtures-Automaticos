@@ -50,3 +50,7 @@ app:
     file: ${CATALOGS_FILE:file:../config/catalogs.json}
   sync:
     delay-ms: ${SYNC_DELAY_MS:100}
+  scheduler:
+    enabled: ${SCHEDULER_ENABLED:true}
+    sports-cron: ${SCHEDULER_SPORTS_CRON:0 0 4 */3 * *}
+    google-cron: ${SCHEDULER_GOOGLE_CRON:0 15 4 */3 * *}
