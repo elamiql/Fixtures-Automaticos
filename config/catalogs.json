@@ -8,7 +8,9 @@
     "eventIdPrefix": "laliga",
     "defaultCalendarId": "${SYNC_CALENDAR_BARCELONA_ID:primary}",
     "params": {
-      "url": "https://fixturedownload.com/feed/json/la-liga-2026/fc-barcelona"
+      "url": "https://fixturedownload.com/feed/json/la-liga-2026/fc-barcelona",
+      "durationMinutes": "150",
+      "reminderMinutes": "30"
     }
   },
   {
@@ -20,7 +22,9 @@
     "eventIdPrefix": "ucl",
     "defaultCalendarId": "${SYNC_CALENDAR_BARCELONA_ID:primary}",
     "params": {
-      "url": "https://fixturedownload.com/feed/json/champions-league-2026/barcelona"
+      "url": "https://fixturedownload.com/feed/json/champions-league-2026/barcelona",
+      "durationMinutes": "150",
+      "reminderMinutes": "30"
     }
   },
   {
@@ -33,7 +37,18 @@
     "defaultCalendarId": "${SYNC_CALENDAR_MUNDIAL_ID:primary}",
     "params": {
       "url": "https://fixturedownload.com/feed/json/fifa-world-cup-2026",
-      "worldCupPhases": "true"
+      "durationMinutes": "150",
+      "reminderMinutes": "30"
+    },
+    "phaseLabels": {
+      "1": "Fase de Grupos - Jornada 1",
+      "2": "Fase de Grupos - Jornada 2",
+      "3": "Fase de Grupos - Jornada 3",
+      "4": "Octavos de Final",
+      "5": "Cuartos de Final",
+      "6": "Semifinales",
+      "7": "Tercer Lugar",
+      "8": "Final"
     }
   }
 ]

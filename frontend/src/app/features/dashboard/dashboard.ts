@@ -1,5 +1,4 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
-import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
 import { FixtureSummary, SyncReport, SyncService } from '../../core/api/sync.service';
@@ -7,13 +6,12 @@ import { FixtureSummary, SyncReport, SyncService } from '../../core/api/sync.ser
 @Component({
   selector: 'app-dashboard',
   standalone: true,
-  imports: [FormsModule],
   template: `
     <div class="container">
       <header class="topbar">
         <div>
           <h1>Calendar Sync</h1>
-          <p class="muted">Prueba de sincronización con fixturedownload.com → Google Calendar</p>
+          <p class="muted">Sincronización automática de calendarios en tu cuenta de Google</p>
         </div>
 
         @if (user(); as u) {
@@ -34,56 +32,69 @@ import { FixtureSummary, SyncReport, SyncService } from '../../core/api/sync.ser
         <div class="alert alert-error">{{ errorMessage() }}</div>
       }
 
+      @if (infoMessage()) {
+        <div class="alert alert-success">{{ infoMessage() }}</div>
+      }
+
       <section class="card">
         <div class="card-header">
           <div>
-            <h2>Fixtures disponibles</h2>
+            <h2>Catálogos disponibles</h2>
             <p class="muted small">
-              Si dejas el Calendar ID vacío, se usa el calendario configurado por defecto para cada
-              torneo (o <code>primary</code>).
+              Cada catálogo se crea como un calendario secundario propio en tu Google Calendar, sin
+              modificar tu calendario personal.
             </p>
           </div>
           <button
             class="btn btn-primary"
             type="button"
-            [disabled]="syncingKey() !== null"
+            [disabled]="busyKey() !== null"
             (click)="syncAll()"
           >
-            {{ syncingKey() === 'all' ? 'Sincronizando todos…' : 'Sincronizar todos' }}
+            {{ busyKey() === 'all' ? 'Sincronizando todos…' : 'Sincronizar todos' }}
           </button>
         </div>
-
-        <label class="field">
-          <span>Calendar ID personalizado (opcional)</span>
-          <input
-            type="text"
-            [(ngModel)]="calendarIdOverride"
-            placeholder="Dejar vacío para usar el calendario configurado en .env, o escribir 'primary'"
-          />
-        </label>
 
         <div class="fixture-list">
           @for (fixture of fixtures(); track fixture.key) {
             <div class="fixture-row">
               <div>
-                <strong>{{ fixture.name }} {{ fixture.seasonLabel }}</strong>
+                <div class="fixture-title">
+                  <strong>{{ fixture.name }} {{ fixture.seasonLabel }}</strong>
+                  @if (fixture.synced) {
+                    <span class="badge badge-success">Sincronizado</span>
+                  }
+                </div>
                 <div class="muted small">
-                  Clave: <code>{{ fixture.key }}</code> · Calendario por defecto:
-                  <code>{{ fixture.defaultCalendarId }}</code>
+                  Clave: <code>{{ fixture.key }}</code> · Proveedor: <code>{{ fixture.provider }}</code>
                 </div>
               </div>
-              <button
-                class="btn btn-secondary"
-                type="button"
-                [disabled]="syncingKey() !== null"
-                (click)="syncOne(fixture.key)"
-              >
-                {{
-                  syncingKey() === fixture.key
-                    ? 'Sincronizando…'
-                    : 'Actualizar partidos'
-                }}
-              </button>
+              <div class="actions">
+                <button
+                  class="btn btn-secondary"
+                  type="button"
+                  [disabled]="busyKey() !== null"
+                  (click)="syncOne(fixture.key)"
+                >
+                  @if (busyKey() === 'sync:' + fixture.key) {
+                    Sincronizando…
+                  } @else if (fixture.synced) {
+                    Actualizar partidos
+                  } @else {
+                    Sincronizar
+                  }
+                </button>
+                @if (fixture.synced) {
+                  <button
+                    class="btn btn-danger"
+                    type="button"
+                    [disabled]="busyKey() !== null"
+                    (click)="deleteOne(fixture)"
+                  >
+                    {{ busyKey() === 'delete:' + fixture.key ? 'Borrando…' : 'Borrar calendario' }}
+                  </button>
+                }
+              </div>
             </div>
           }
         </div>
@@ -126,10 +137,9 @@ export class DashboardPage implements OnInit {
   readonly user = this.auth.currentUser;
   readonly fixtures = signal<FixtureSummary[]>([]);
   readonly reports = signal<SyncReport[]>([]);
-  readonly syncingKey = signal<string | null>(null);
+  readonly busyKey = signal<string | null>(null);
   readonly errorMessage = signal<string | null>(null);
-
-  calendarIdOverride = '';
+  readonly infoMessage = signal<string | null>(null);
 
   ngOnInit(): void {
     if (!this.user()) {
@@ -139,39 +149,75 @@ export class DashboardPage implements OnInit {
         },
       });
     }
+    this.loadFixtures();
+  }
 
+  private loadFixtures(): void {
     this.syncService.getFixtures().subscribe({
       next: (list) => this.fixtures.set(list),
-      error: (err) => this.errorMessage.set(err?.error?.error ?? 'No se pudieron cargar los fixtures.'),
+      error: (err) => this.errorMessage.set(err?.error?.error ?? 'No se pudieron cargar los catálogos.'),
     });
   }
 
   syncOne(fixtureKey: string): void {
     this.errorMessage.set(null);
-    this.syncingKey.set(fixtureKey);
-    this.syncService.syncFixture(fixtureKey, this.calendarIdOverride).subscribe({
+    this.infoMessage.set(null);
+    this.busyKey.set('sync:' + fixtureKey);
+    this.syncService.syncFixture(fixtureKey).subscribe({
       next: (report) => {
         this.reports.set([report]);
-        this.syncingKey.set(null);
+        this.busyKey.set(null);
+        this.loadFixtures();
       },
       error: (err) => {
-        this.errorMessage.set(err?.error?.error ?? 'Error al sincronizar el fixture.');
-        this.syncingKey.set(null);
+        this.errorMessage.set(err?.error?.error ?? 'Error al sincronizar el catálogo.');
+        this.busyKey.set(null);
       },
     });
   }
 
   syncAll(): void {
     this.errorMessage.set(null);
-    this.syncingKey.set('all');
-    this.syncService.syncAll(this.calendarIdOverride).subscribe({
+    this.infoMessage.set(null);
+    this.busyKey.set('all');
+    this.syncService.syncAll().subscribe({
       next: (list) => {
         this.reports.set(list);
-        this.syncingKey.set(null);
+        this.busyKey.set(null);
+        this.loadFixtures();
       },
       error: (err) => {
-        this.errorMessage.set(err?.error?.error ?? 'Error al sincronizar todos los fixtures.');
-        this.syncingKey.set(null);
+        this.errorMessage.set(err?.error?.error ?? 'Error al sincronizar todos los catálogos.');
+        this.busyKey.set(null);
+      },
+    });
+  }
+
+  deleteOne(fixture: FixtureSummary): void {
+    const confirmed = window.confirm(
+      `¿Deseas eliminar el calendario "${fixture.name} ${fixture.seasonLabel}" de tu Google Calendar?`,
+    );
+    if (!confirmed) {
+      return;
+    }
+
+    this.errorMessage.set(null);
+    this.infoMessage.set(null);
+    this.busyKey.set('delete:' + fixture.key);
+    this.syncService.deleteCalendar(fixture.key).subscribe({
+      next: (res) => {
+        this.busyKey.set(null);
+        this.reports.set([]);
+        this.infoMessage.set(
+          res.deleted
+            ? `Se eliminó el calendario "${res.fixtureName}" de tu cuenta de Google.`
+            : `El calendario "${res.fixtureName}" no estaba sincronizado.`,
+        );
+        this.loadFixtures();
+      },
+      error: (err) => {
+        this.errorMessage.set(err?.error?.error ?? 'No se pudo eliminar el calendario.');
+        this.busyKey.set(null);
       },
     });
   }

@@ -29,6 +29,7 @@ public class CatalogLoader {
     private final Environment environment;
     private final String catalogLocation;
     private volatile List<CatalogDefinition> catalogs;
+    private volatile long lastLoadedTimestamp = -1L;
 
     public CatalogLoader(
             ObjectMapper objectMapper,
@@ -44,6 +45,7 @@ public class CatalogLoader {
     }
 
     public List<CatalogDefinition> findAll() {
+        refreshIfModified();
         return catalogs;
     }
 
@@ -51,13 +53,43 @@ public class CatalogLoader {
         if (key == null || key.isBlank()) {
             return Optional.empty();
         }
+        refreshIfModified();
         return catalogs.stream()
                 .filter(c -> c.key().equalsIgnoreCase(key))
                 .findFirst();
     }
 
-    public void reload() {
+    public synchronized void reload() {
         this.catalogs = loadCatalogs();
+    }
+
+    private void refreshIfModified() {
+        Resource resource = resolveResource();
+        if (!resource.isFile()) {
+            return;
+        }
+        try {
+            long currentModified = resource.lastModified();
+            if (currentModified > lastLoadedTimestamp) {
+                synchronized (this) {
+                    long recheck = resource.lastModified();
+                    if (recheck > lastLoadedTimestamp) {
+                        log.info("Cambio detectado en {}, recargando catálogos en caliente...", resource.getDescription());
+                        this.catalogs = loadCatalogs();
+                    }
+                }
+            }
+        } catch (IOException e) {
+            log.warn("No se pudo verificar la fecha de modificación de {}: {}", catalogLocation, e.getMessage());
+        }
+    }
+
+    private Resource resolveResource() {
+        Resource resource = resourceLoader.getResource(catalogLocation);
+        if (!resource.exists()) {
+            return resourceLoader.getResource(FALLBACK_CLASSPATH);
+        }
+        return resource;
     }
 
     private List<CatalogDefinition> loadCatalogs() {
@@ -73,6 +105,9 @@ public class CatalogLoader {
             List<CatalogDefinition> resolved = raw.stream()
                     .map(this::resolvePlaceholders)
                     .toList();
+            if (resource.isFile()) {
+                this.lastLoadedTimestamp = resource.lastModified();
+            }
             log.info("Se cargaron {} catálogos desde {}", resolved.size(), resource.getDescription());
             return resolved;
         } catch (IOException e) {
@@ -99,7 +134,8 @@ public class CatalogLoader {
                 c.provider(),
                 c.eventIdPrefix(),
                 resolvedCalendarId,
-                resolvedParams
+                resolvedParams,
+                c.phaseLabels()
         );
     }
 

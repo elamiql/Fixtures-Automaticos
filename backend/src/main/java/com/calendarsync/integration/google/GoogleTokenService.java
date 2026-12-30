@@ -5,10 +5,13 @@ import com.calendarsync.user.User;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
 import org.springframework.web.client.RestClient;
+
+import java.time.Duration;
 
 @Service
 public class GoogleTokenService {
@@ -28,7 +31,12 @@ public class GoogleTokenService {
         this.tokenCryptoService = tokenCryptoService;
         this.clientId = clientId;
         this.clientSecret = clientSecret;
-        this.restClient = RestClient.create();
+        SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
+        factory.setConnectTimeout(Duration.ofSeconds(10));
+        factory.setReadTimeout(Duration.ofSeconds(15));
+        this.restClient = RestClient.builder()
+                .requestFactory(factory)
+                .build();
     }
 
     public String getFreshAccessToken(User user) {

@@ -1,74 +1,68 @@
 package com.calendarsync.integration.google;
 
-import com.calendarsync.integration.sports.CatalogDefinition;
-import com.calendarsync.integration.sports.SportsMatch;
+import com.calendarsync.event.SyncableEvent;
 import org.springframework.stereotype.Component;
 
-import java.time.Duration;
-import java.time.Instant;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 @Component
 public class GoogleEventMapper {
 
-    private static final Duration MATCH_DURATION = Duration.ofHours(2).plusMinutes(30);
+    /**
+     * Construye un ID válido para Google Calendar API:
+     * entre 5 y 1024 caracteres usando únicamente el alfabeto base32hex (a-v, 0-9).
+     */
+    public String buildGoogleEventId(String prefix, String externalId) {
+        String cleanPrefix = sanitizeBase32Hex(prefix);
+        String cleanExternal = sanitizeBase32Hex(externalId);
 
-    private static final Map<Integer, String> WORLD_CUP_PHASES = Map.of(
-            1, "Fase de Grupos - Jornada 1",
-            2, "Fase de Grupos - Jornada 2",
-            3, "Fase de Grupos - Jornada 3",
-            4, "Octavos de Final",
-            5, "Cuartos de Final",
-            6, "Semifinales",
-            7, "Tercer Lugar",
-            8, "Final"
-    );
+        if (cleanPrefix.isEmpty() && cleanExternal.isEmpty()) {
+            throw new IllegalArgumentException("No se pudo generar un google_event_id válido: prefijo e ID vacíos.");
+        }
 
-    public String buildGoogleEventId(CatalogDefinition catalog, SportsMatch match) {
-        String rawId = (catalog.eventIdPrefix() + match.matchNumber()).toLowerCase();
-        // Google Calendar exige entre 5 y 1024 caracteres base32hex (a-v, 0-9).
+        String rawId = cleanPrefix + cleanExternal;
         if (rawId.length() < 5) {
-            rawId = catalog.eventIdPrefix().toLowerCase() + String.format("%03d", match.matchNumber());
+            if (cleanExternal.matches("\\d+")) {
+                int padWidth = Math.max(3, 5 - cleanPrefix.length());
+                rawId = cleanPrefix + String.format("%0" + padWidth + "d", Long.parseLong(cleanExternal));
+            } else {
+                rawId = rawId + "0".repeat(5 - rawId.length());
+            }
         }
-        return rawId;
+        return rawId.length() > 1024 ? rawId.substring(0, 1024) : rawId;
     }
 
-    public Map<String, Object> toGoogleEventBody(CatalogDefinition catalog, SportsMatch match) {
-        String eventId = buildGoogleEventId(catalog, match);
-        String summary = buildSummary(catalog, match);
-        String description = buildDescription(catalog, match);
-        Instant endAt = match.startAtUtc().plus(MATCH_DURATION);
+    public Map<String, Object> toGoogleEventBody(String googleEventId, SyncableEvent event) {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("id", googleEventId);
+        body.put("summary", event.title());
+        if (event.location() != null && !event.location().isBlank()) {
+            body.put("location", event.location());
+        }
+        if (event.description() != null && !event.description().isBlank()) {
+            body.put("description", event.description());
+        }
+        body.put("start", Map.of("dateTime", event.startAtUtc().toString(), "timeZone", "UTC"));
+        body.put("end", Map.of("dateTime", event.endAtUtc().toString(), "timeZone", "UTC"));
 
-        return Map.of(
-                "id", eventId,
-                "summary", summary,
-                "location", match.location(),
-                "description", description,
-                "start", Map.of("dateTime", match.startAtUtc().toString(), "timeZone", "UTC"),
-                "end", Map.of("dateTime", endAt.toString(), "timeZone", "UTC"),
-                "reminders", Map.of(
-                        "useDefault", false,
-                        "overrides", List.of(Map.of("method", "popup", "minutes", 30))
-                )
-        );
+        if (event.reminderMinutes() != null && event.reminderMinutes() >= 0) {
+            body.put("reminders", Map.of(
+                    "useDefault", false,
+                    "overrides", List.of(Map.of("method", "popup", "minutes", event.reminderMinutes()))
+            ));
+        } else {
+            body.put("reminders", Map.of("useDefault", true));
+        }
+        return body;
     }
 
-    private String buildSummary(CatalogDefinition catalog, SportsMatch match) {
-        String prefix = catalog.name() + " " + catalog.season();
-        if (match.homeScore() != null && match.awayScore() != null) {
-            return String.format("%s: %s %d-%d %s",
-                    prefix, match.homeTeam(), match.homeScore(), match.awayScore(), match.awayTeam());
+    private String sanitizeBase32Hex(String input) {
+        if (input == null) {
+            return "";
         }
-        return String.format("%s: %s vs %s", prefix, match.homeTeam(), match.awayTeam());
-    }
-
-    private String buildDescription(CatalogDefinition catalog, SportsMatch match) {
-        if (catalog.isWorldCupPhases()) {
-            String phase = WORLD_CUP_PHASES.getOrDefault(match.roundNumber(), "Ronda " + match.roundNumber());
-            String groupSuffix = (match.group() != null && !match.group().isBlank()) ? " - " + match.group() : "";
-            return String.format("Partido N° %d - %s%s", match.matchNumber(), phase, groupSuffix);
-        }
-        return "Jornada N° " + (match.roundNumber() != null ? match.roundNumber() : match.matchNumber());
+        return input.toLowerCase(Locale.ROOT).replaceAll("[^a-v0-9]", "");
     }
 }

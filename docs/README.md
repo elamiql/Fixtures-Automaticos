@@ -10,6 +10,7 @@ La documentación sigue el enfoque **Docs-as-Code** (versionada junto al código
 | **Referencia (Backend)** | [backend/README.md](../backend/README.md) | Variables de entorno, paquetes Java y endpoints REST |
 | **Referencia (Frontend)** | [frontend/README.md](../frontend/README.md) | Estructura Angular v21 y ejecución local |
 | **How-to / Runbook** | [deploy-and-security.md](./deploy-and-security.md) | Seguridad aplicada, despliegue en servidor, dominio y verificación OAuth |
+| **Planificación** | [plan-runtime-y-deploy.md](./plan-runtime-y-deploy.md) | Plan para operación 100% en runtime (sin reinicios), zero-downtime CI/CD y próximos pasos |
 | **Troubleshooting** | [troubleshooting.md](./troubleshooting.md) | Errores reales encontrados (síntoma, causa raíz y solución) |
 | **ADR (Decisiones)** | [ADR-001: Auth OAuth2 + Cookie HttpOnly](./adr/001-auth-oauth2-jwt-httponly-cookie.md) | Por qué usamos JWT en cookie `HttpOnly` y `refresh_token` cifrado |
 | **ADR (Decisiones)** | [ADR-002: Catálogos externos y proveedores](./adr/002-extensible-catalog-and-sports-providers.md) | Clase abstracta `AbstractSportsProvider` + `config/catalogs.json` |

@@ -13,10 +13,15 @@ public record CatalogDefinition(
         String provider,
         String eventIdPrefix,
         String defaultCalendarId,
-        Map<String, String> params
+        Map<String, String> params,
+        Map<String, String> phaseLabels
 ) {
+    private static final int DEFAULT_DURATION_MINUTES = 150;
+    private static final int DEFAULT_REMINDER_MINUTES = 30;
+
     public CatalogDefinition {
         params = params != null ? Map.copyOf(params) : Map.of();
+        phaseLabels = phaseLabels != null ? Map.copyOf(phaseLabels) : Map.of();
     }
 
     public String param(String name) {
@@ -33,7 +38,39 @@ public record CatalogDefinition(
         return value;
     }
 
-    public boolean isWorldCupPhases() {
-        return Boolean.parseBoolean(params.getOrDefault("worldCupPhases", "false"));
+    public int durationMinutes() {
+        return parseIntParam("durationMinutes", DEFAULT_DURATION_MINUTES);
+    }
+
+    public int reminderMinutes() {
+        return parseIntParam("reminderMinutes", DEFAULT_REMINDER_MINUTES);
+    }
+
+    public String roundLabel() {
+        String label = params.get("roundLabel");
+        return (label != null && !label.isBlank()) ? label : "Jornada N°";
+    }
+
+    public boolean hasPhaseLabels() {
+        return !phaseLabels.isEmpty();
+    }
+
+    public String phaseLabel(Integer roundNumber) {
+        if (roundNumber == null) {
+            return null;
+        }
+        return phaseLabels.get(String.valueOf(roundNumber));
+    }
+
+    private int parseIntParam(String name, int defaultValue) {
+        String raw = params.get(name);
+        if (raw == null || raw.isBlank()) {
+            return defaultValue;
+        }
+        try {
+            return Integer.parseInt(raw.trim());
+        } catch (NumberFormatException e) {
+            return defaultValue;
+        }
     }
 }

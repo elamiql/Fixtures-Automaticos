@@ -7,7 +7,10 @@ export interface FixtureSummary {
   key: string;
   name: string;
   seasonLabel: string;
-  defaultCalendarId: string;
+  category: string;
+  provider: string;
+  synced: boolean;
+  googleCalendarId: string | null;
 }
 
 export interface SyncReport {
@@ -21,6 +24,13 @@ export interface SyncReport {
   errors: string[];
 }
 
+export interface DeleteCalendarReport {
+  fixtureKey: string;
+  fixtureName: string;
+  deletedGoogleCalendarId: string | null;
+  deleted: boolean;
+}
+
 @Injectable({ providedIn: 'root' })
 export class SyncService {
   private readonly http = inject(HttpClient);
@@ -29,13 +39,15 @@ export class SyncService {
     return this.http.get<FixtureSummary[]>(`${environment.apiUrl}/api/fixtures`);
   }
 
-  syncFixture(fixtureKey: string, calendarId?: string): Observable<SyncReport> {
-    const body = calendarId?.trim() ? { calendarId: calendarId.trim() } : {};
-    return this.http.post<SyncReport>(`${environment.apiUrl}/api/sync/${fixtureKey}`, body);
+  syncFixture(fixtureKey: string): Observable<SyncReport> {
+    return this.http.post<SyncReport>(`${environment.apiUrl}/api/sync/${fixtureKey}`, {});
   }
 
-  syncAll(calendarId?: string): Observable<SyncReport[]> {
-    const body = calendarId?.trim() ? { calendarId: calendarId.trim() } : {};
-    return this.http.post<SyncReport[]>(`${environment.apiUrl}/api/sync/all`, body);
+  syncAll(): Observable<SyncReport[]> {
+    return this.http.post<SyncReport[]>(`${environment.apiUrl}/api/sync/all`, {});
+  }
+
+  deleteCalendar(fixtureKey: string): Observable<DeleteCalendarReport> {
+    return this.http.delete<DeleteCalendarReport>(`${environment.apiUrl}/api/sync/${fixtureKey}`);
   }
 }

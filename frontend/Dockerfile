@@ -5,8 +5,9 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
 
+ARG BUILD_CONFIG=production
 COPY . .
-RUN npm run build
+RUN npm run build -- --configuration=${BUILD_CONFIG}
 
 # Etapa 2: servir SPA con Nginx
 FROM nginx:alpine

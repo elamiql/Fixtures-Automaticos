@@ -1,10 +1,10 @@
 package com.calendarsync.integration.google;
 
-import com.calendarsync.integration.sports.CatalogDefinition;
-import com.calendarsync.integration.sports.SportsMatch;
+import com.calendarsync.event.SyncableEvent;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -15,39 +15,65 @@ class GoogleEventMapperTest {
 
     @Test
     void padsShortPrefixesToMeetGoogleMinLengthFive() {
-        CatalogDefinition ucl = new CatalogDefinition(
-                "ucl-barca", "Champions League", "2026", "FOOTBALL",
-                "fixturedownload", "ucl", "primary",
-                Map.of("url", "https://example.com")
-        );
-        SportsMatch match = new SportsMatch(
-                1, 1, null, "FC Barcelona", "Bayern Munich", null, null, "Camp Nou",
-                Instant.parse("2026-09-15T19:00:00Z")
-        );
-
-        String eventId = mapper.buildGoogleEventId(ucl, match);
+        String eventId = mapper.buildGoogleEventId("ucl", "1");
 
         assertThat(eventId).isEqualTo("ucl001");
         assertThat(eventId.length()).isGreaterThanOrEqualTo(5);
     }
 
     @Test
-    void preservesLongPrefixesAndFormatsScoreAndWorldCupPhase() {
-        CatalogDefinition mundial = new CatalogDefinition(
-                "mundial-2026", "Mundial", "2026", "FOOTBALL",
-                "fixturedownload", "mundial2026match", "primary",
-                Map.of("url", "https://example.com", "worldCupPhases", "true")
-        );
-        SportsMatch match = new SportsMatch(
-                104, 8, null, "Argentina", "France", 2, 1, "MetLife Stadium",
-                Instant.parse("2026-07-19T19:00:00Z")
+    void sanitizesNonBase32HexCharactersFromEventId() {
+        String eventId = mapper.buildGoogleEventId("WC-2026_xyz!", "42");
+
+        assertThat(eventId).matches("[a-v0-9]{5,}");
+        assertThat(eventId).isEqualTo("c202642");
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void mapsGenericUserEventWithCustomReminderAndDuration() {
+        SyncableEvent movieEvent = new SyncableEvent(
+                "marvel-1",
+                "Estreno Avengers: Secret Wars",
+                "Preventa en cine IMAX",
+                "Cineplanet",
+                Instant.parse("2027-05-07T20:00:00Z"),
+                Instant.parse("2027-05-07T22:45:00Z"),
+                60
         );
 
-        Map<String, Object> body = mapper.toGoogleEventBody(mundial, match);
+        String eventId = mapper.buildGoogleEventId("cine", movieEvent.externalId());
+        Map<String, Object> body = mapper.toGoogleEventBody(eventId, movieEvent);
 
-        assertThat(body.get("id")).isEqualTo("mundial2026match104");
-        assertThat(body.get("summary")).isEqualTo("Mundial 2026: Argentina 2-1 France");
-        assertThat(body.get("description")).isEqualTo("Partido N° 104 - Final");
-        assertThat(body.get("location")).isEqualTo("MetLife Stadium");
+        assertThat(body.get("id")).isEqualTo("cinemarvel1");
+        assertThat(body.get("summary")).isEqualTo("Estreno Avengers: Secret Wars");
+        assertThat(body.get("description")).isEqualTo("Preventa en cine IMAX");
+        assertThat(body.get("location")).isEqualTo("Cineplanet");
+        assertThat(((Map<String, Object>) body.get("end")).get("dateTime")).isEqualTo("2027-05-07T22:45:00Z");
+
+        Map<String, Object> reminders = (Map<String, Object>) body.get("reminders");
+        assertThat(reminders.get("useDefault")).isEqualTo(false);
+        List<Map<String, Object>> overrides = (List<Map<String, Object>>) reminders.get("overrides");
+        assertThat(overrides.getFirst().get("minutes")).isEqualTo(60);
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void usesDefaultGoogleRemindersWhenReminderMinutesIsNull() {
+        SyncableEvent event = new SyncableEvent(
+                "evt99",
+                "Lanzamiento GTA VI",
+                null,
+                null,
+                Instant.parse("2026-11-19T12:00:00Z"),
+                Instant.parse("2026-11-19T13:00:00Z"),
+                null
+        );
+
+        Map<String, Object> body = mapper.toGoogleEventBody("gamesevt99", event);
+        Map<String, Object> reminders = (Map<String, Object>) body.get("reminders");
+
+        assertThat(reminders.get("useDefault")).isEqualTo(true);
+        assertThat(body).doesNotContainKeys("description", "location");
     }
 }

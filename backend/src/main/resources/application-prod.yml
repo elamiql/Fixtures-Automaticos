@@ -1,4 +1,7 @@
 # Perfil de producción: sin claves por defecto. La app falla al arrancar si falta algún secreto.
+server:
+  forward-headers-strategy: framework
+
 spring:
   datasource:
     url: ${DB_URL}

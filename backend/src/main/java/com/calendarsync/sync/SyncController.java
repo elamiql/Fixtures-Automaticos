@@ -1,6 +1,5 @@
 package com.calendarsync.sync;
 
-import com.calendarsync.integration.sports.CatalogDefinition;
 import com.calendarsync.user.User;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
@@ -12,24 +11,11 @@ import java.util.Map;
 @RequestMapping("/api")
 public class SyncController {
 
-    private final CatalogLoader catalogLoader;
     private final SyncService syncService;
 
-    public SyncController(CatalogLoader catalogLoader, SyncService syncService) {
-        this.catalogLoader = catalogLoader;
+    public SyncController(SyncService syncService) {
         this.syncService = syncService;
     }
-
-    public record FixtureSummary(
-            String key,
-            String name,
-            String seasonLabel,
-            String category,
-            String provider,
-            String defaultCalendarId
-    ) {}
-
-    public record SyncRequest(String calendarId) {}
 
     @GetMapping("/health")
     public Map<String, String> health() {
@@ -37,39 +23,28 @@ public class SyncController {
     }
 
     @GetMapping("/fixtures")
-    public List<FixtureSummary> listFixtures() {
-        return catalogLoader.findAll().stream()
-                .map(this::toSummary)
-                .toList();
+    public List<SyncService.CatalogStatus> listFixtures(@AuthenticationPrincipal User user) {
+        return syncService.listCatalogsForUser(user);
     }
 
     @PostMapping("/sync/{fixtureKey}")
     public SyncService.SyncReport syncOne(
             @AuthenticationPrincipal User user,
-            @PathVariable String fixtureKey,
-            @RequestBody(required = false) SyncRequest request
+            @PathVariable String fixtureKey
     ) {
-        String calendarId = request != null ? request.calendarId() : null;
-        return syncService.syncFixture(user, fixtureKey, calendarId);
+        return syncService.syncFixture(user, fixtureKey);
     }
 
     @PostMapping("/sync/all")
-    public List<SyncService.SyncReport> syncAll(
-            @AuthenticationPrincipal User user,
-            @RequestBody(required = false) SyncRequest request
-    ) {
-        String calendarId = request != null ? request.calendarId() : null;
-        return syncService.syncAll(user, calendarId);
+    public List<SyncService.SyncReport> syncAll(@AuthenticationPrincipal User user) {
+        return syncService.syncAll(user);
     }
 
-    private FixtureSummary toSummary(CatalogDefinition c) {
-        return new FixtureSummary(
-                c.key(),
-                c.name(),
-                c.season(),
-                c.category(),
-                c.provider(),
-                c.defaultCalendarId()
-        );
+    @DeleteMapping("/sync/{fixtureKey}")
+    public SyncService.DeleteCalendarReport deleteCalendar(
+            @AuthenticationPrincipal User user,
+            @PathVariable String fixtureKey
+    ) {
+        return syncService.deleteSyncedCalendar(user, fixtureKey);
     }
 }
